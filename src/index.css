@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: #f8fafc;
+  --color-foreground: #0b192c;
+  --color-card: #ffffff;
+  --color-card-foreground: #0b192c;
+  --color-muted: #eef3f8;
+  --color-muted-foreground: #52637a;
+  --color-border: #dce5f0;
+
+  --color-primary: #1d4ed8;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #0284c7;
+  --color-accent: #0ea5e9;
+
+  --color-navy: #0b192c;
+  --color-navy-foreground: #f8fafc;
+  --color-sky: #e0f2fe;
+  --color-sky-deep: #bae6fd;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.bg-gradient-brand {
+  background: linear-gradient(135deg, #0b192c 0%, #1d4ed8 55%, #0ea5e9 100%);
+}
+
+.bg-gradient-sky {
+  background: linear-gradient(180deg, #eff6ff 0%, #e0f2fe 55%, #f8fafc 100%);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 55%, #0ea5e9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.shadow-soft {
+  box-shadow: 0 18px 45px -18px rgba(11, 25, 44, 0.14), 0 4px 14px -4px rgba(11, 25, 44, 0.06);
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 26s linear infinite;
+}
+
+@keyframes blob-morph {
+  0%, 100% {
+    border-radius: 56% 44% 62% 38% / 44% 58% 42% 56%;
+  }
+  50% {
+    border-radius: 42% 58% 40% 60% / 58% 42% 56% 44%;
+  }
+}
+
+.animate-blob {
+  animation: blob-morph 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-spin-slow,
+  .animate-blob {
+    animation: none;
+  }
+}
