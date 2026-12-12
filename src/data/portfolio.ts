@@ -44,7 +44,18 @@ export interface EducationItem {
   focus: string;
 }
 
-export const profile = {
+export const profile: {
+  name: string;
+  role: string;
+  secondaryRole: string;
+  summary: string;
+  email: string;
+  phone: string;
+  linkedin: string;
+  github?: string;
+  credly?: string;
+  location: string;
+} = {
   name: "Vishal Kumar",
   role: "Data Analyst",
   secondaryRole: "& AI Trainer",
@@ -53,6 +64,8 @@ export const profile = {
   email: "Vishalkumarjarwal99@gmail.com",
   phone: "+91-9968200379",
   linkedin: "https://www.linkedin.com/in/vishal-kumar-43769328b",
+  github: "https://github.com/vishalkumardataanalyts",
+  credly: "https://www.credly.com/users/vishal-kumar.09ce8f06",
   location: "Delhi – 110007, India",
 };
 

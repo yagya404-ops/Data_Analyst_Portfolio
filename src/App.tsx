@@ -1334,7 +1334,7 @@ export default function App() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.68 }}
-                className="mt-8 flex flex-wrap gap-3"
+                className="mt-8 flex flex-wrap items-center gap-3.5"
               >
                 <a
                   href="#projects"
@@ -1343,15 +1343,53 @@ export default function App() {
                   View my work
                   <ArrowUpRight className="size-4 transition-transform group-hover:rotate-45" />
                 </a>
-                <a
-                  href={profile.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-6 py-3 text-sm font-semibold text-navy shadow-soft transition-colors hover:bg-muted whitespace-nowrap shrink-0"
-                >
-                  <Linkedin className="size-4 text-primary" />
-                  LinkedIn
-                </a>
+
+                <div className="flex items-center gap-3">
+                  <a
+                    href={profile.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    title="LinkedIn"
+                    className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl shadow-soft transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <img
+                      src="/assets/aistudio/linkedin_7dcbc614.png"
+                      alt="LinkedIn"
+                      className="h-full w-full object-cover"
+                    />
+                  </a>
+
+                  <a
+                    href={profile.github ?? "#projects"}
+                    target={profile.github ? "_blank" : undefined}
+                    rel={profile.github ? "noopener noreferrer" : undefined}
+                    aria-label="GitHub"
+                    title="GitHub"
+                    className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl shadow-soft transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <img
+                      src="/assets/aistudio/vecteezy_github-logo-black-and-white-minimalist-flat-icon_79879410_4186dd1e.png"
+                      alt="GitHub"
+                      className="h-full w-full scale-[1.22] object-cover"
+                    />
+                  </a>
+
+                  <a
+                    href={profile.credly ?? "#certifications"}
+                    target={profile.credly ? "_blank" : undefined}
+                    rel={profile.credly ? "noopener noreferrer" : undefined}
+                    aria-label="Credly"
+                    title="Credly"
+                    className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full shadow-soft transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <img
+                      src="/assets/aistudio/credly_480682bb.png"
+                      alt="Credly"
+                      className="h-full w-full object-cover"
+                    />
+                  </a>
+                </div>
               </motion.div>
             </motion.div>
 
