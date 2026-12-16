@@ -151,25 +151,25 @@ export function PortraitShowcase({
           >
             {currentPortrait.mode === "desk" ? (
               <>
-                {/* Mouse Away (Default): Straightened passport-style centered portrait with zero background wording */}
+                {/* Mouse Away (Default): Full photo showing chair, laptop, desk & logo */}
                 <img
                   src={currentPortrait.src}
                   alt={currentPortrait.alt}
-                  className={`h-full w-full origin-[50%_0%] translate-y-[3%] scale-[1.52] rotate-[4deg] object-cover ${currentPortrait.objectPos} transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:rotate-0 group-hover:opacity-0`}
+                  className="h-full w-full bg-white object-contain px-2 transition-all duration-500 ease-out group-hover:scale-[1.06] group-hover:opacity-0"
                 />
-                {currentPortrait.hideLeftText && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-[26%] left-0 h-[32%] w-[13%] bg-white transition-opacity duration-300 group-hover:opacity-0"
-                  />
-                )}
-                {/* Mouse Hover: Full photo showing chair, laptop, desk & logo */}
+                {/* Mouse Hover: Zoomed-in straightened portrait */}
                 <img
                   src={currentPortrait.src}
                   alt={currentPortrait.alt}
                   aria-hidden="true"
-                  className="absolute inset-0 h-full w-full bg-white object-contain px-2 opacity-0 transition-all duration-500 ease-out group-hover:scale-[1.04] group-hover:opacity-100"
+                  className={`absolute inset-0 h-full w-full origin-[50%_0%] translate-y-[3%] scale-[1.35] rotate-[3deg] object-cover ${currentPortrait.objectPos} opacity-0 transition-all duration-500 ease-out group-hover:scale-[1.52] group-hover:rotate-[4deg] group-hover:opacity-100`}
                 />
+                {currentPortrait.hideLeftText && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-[26%] left-0 h-[32%] w-[13%] bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                  />
+                )}
               </>
             ) : (
               /* Certificate Portrait: Full view by default, face + certificate zoom on hover */

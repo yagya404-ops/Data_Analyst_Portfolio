@@ -86,6 +86,32 @@
   animation: spin-slow 26s linear infinite;
 }
 
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-counter-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.animate-orbit-spin {
+  animation: orbit-spin 44s linear infinite;
+}
+
+.animate-orbit-counter {
+  animation: orbit-counter-spin 44s linear infinite;
+}
+
 @keyframes blob-morph {
   0%, 100% {
     border-radius: 56% 44% 62% 38% / 44% 58% 42% 56%;
@@ -102,6 +128,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
   .animate-spin-slow,
+  .animate-orbit-spin,
+  .animate-orbit-counter,
   .animate-blob {
     animation: none;
   }

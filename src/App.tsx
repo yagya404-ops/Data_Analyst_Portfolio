@@ -22,18 +22,36 @@ import {
   FileText,
   FolderDown,
   GraduationCap,
+  Image as ImageIcon,
   Linkedin,
   Mail,
   MapPin,
   Maximize2,
   Menu,
   Phone,
+  Play,
   RotateCw,
+  Trash2,
   Upload,
+  Video,
   X,
 } from "lucide-react";
 import { Coverflow } from "./components/Coverflow";
+import { SkillOrbitShowcase } from "./components/SkillOrbitShowcase";
 import { PortraitShowcase } from "./components/VisualAssets";
+import {
+  downloadStoredExcelFile,
+  formatFileSize,
+  loadAllProjectExcelFiles,
+  loadAllProjectVideoFiles,
+  parseExcelArrayBuffer,
+  removeProjectExcelFile,
+  removeProjectVideoFile,
+  saveProjectExcelFile,
+  saveProjectVideoFile,
+  type StoredExcelFile,
+  type StoredVideoFile,
+} from "./utils/projectFiles";
 import {
   certifications,
   education,
@@ -92,12 +110,19 @@ function Heading({ kicker, title }: { kicker: string; title: string }) {
 
 function Counter({ to, suffix }: { to: number; suffix: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-60px" });
+  const inView = useInView(ref, { once: false, amount: 0.35 });
   const [v, setV] = useState(0);
 
   useEffect(() => {
-    if (!inView) return;
-    const c = animate(0, to, { duration: 1.4, onUpdate: (x) => setV(Math.round(x)) });
+    if (!inView) {
+      setV(0);
+      return;
+    }
+    const c = animate(0, to, {
+      duration: 1.35,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (x) => setV(Math.round(x)),
+    });
     return () => c.stop();
   }, [inView, to]);
 
@@ -142,7 +167,7 @@ const kindIcon: Record<ProjectKind, typeof BarChart3> = {
   Report: FileText,
 };
 
-const filters = ["All", "Power BI", "Excel", "SQL", "Report"] as const;
+const filters = ["All", "Power BI", "Excel"] as const;
 
 function DashboardPreviewArtwork({ kind }: { kind: ProjectKind }) {
   return (
@@ -254,12 +279,14 @@ function FlipProjectCard({
   index,
   isSelected,
   customImage,
+  hasCustomVideo,
   onSelect,
 }: {
   project: ProjectItem;
   index: number;
   isSelected: boolean;
   customImage: string | null;
+  hasCustomVideo: boolean;
   onSelect: (project: ProjectItem) => void;
 }) {
   const Icon = kindIcon[project.kind];
@@ -290,6 +317,8 @@ function FlipProjectCard({
     clearFlipTimer();
     setFlipped(false);
   };
+
+  const previewImage = customImage ?? project.image ?? null;
 
   return (
     <motion.div
@@ -348,20 +377,68 @@ function FlipProjectCard({
             <span className="truncate font-mono text-xs font-medium text-primary">
               ▲ {project.metric}
             </span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-navy">
+              {project.video || hasCustomVideo ? (
+                <>
+                  <Play className="size-3 text-primary" />
+                  <span>Preview</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="size-3 text-primary" />
+                  <span>Open</span>
+                </>
+              )}
+            </span>
           </div>
         </div>
 
         {/* Back Face — Hover Preview */}
         <div className="absolute inset-0 flex h-full w-full flex-col overflow-hidden rounded-3xl border-2 border-neutral-950 bg-white p-3 text-left shadow-soft [backface-visibility:hidden] [transform:rotateY(180deg)]">
-          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-border/70 bg-white">
-            {customImage ? (
-              <img
-                src={customImage}
-                alt={`${project.title} dashboard`}
-                className="h-full w-full object-contain"
-              />
+          <div className="flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border border-border/70 bg-white p-2.5">
+            {previewImage ? (
+              <>
+                <div className="shrink-0 overflow-hidden rounded-xl border border-border/70 bg-slate-50">
+                  <img
+                    src={previewImage}
+                    alt={project.imageLabel ?? `${project.title} dashboard`}
+                    className="max-h-[148px] w-full object-contain object-top"
+                  />
+                </div>
+
+                <div className="mt-2.5 flex min-h-0 flex-1 flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-semibold tracking-wider text-primary uppercase">
+                        Key Findings
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-neutral-950 px-2 py-0.5 text-[10px] font-medium text-white">
+                        <Maximize2 className="size-2.5" />
+                        <span>Expand</span>
+                      </span>
+                    </div>
+                    <ul className="mt-1.5 space-y-1">
+                      {project.impact.slice(0, 3).map((point) => (
+                        <li
+                          key={point}
+                          className="flex items-start gap-1.5 text-[11px] leading-snug text-navy/90"
+                        >
+                          <Check className="mt-0.5 size-3 shrink-0 text-primary" />
+                          <span className="line-clamp-2">{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </>
             ) : (
-              <DashboardPreviewArtwork kind={project.kind} />
+              <div className="relative h-full w-full overflow-hidden rounded-xl">
+                <DashboardPreviewArtwork kind={project.kind} />
+                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-neutral-950/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                  <Maximize2 className="size-3" />
+                  <span>Click to Expand</span>
+                </span>
+              </div>
             )}
           </div>
         </div>
@@ -370,176 +447,549 @@ function FlipProjectCard({
   );
 }
 
-function ProjectShowcasePanel({
+function ProjectLightbox({
   project,
   customImage,
+  excelFile,
+  videoFile,
   onUploadImage,
+  onUploadExcel,
+  onRemoveExcel,
+  onUploadVideo,
+  onRemoveVideo,
   onClose,
 }: {
-  project: ProjectItem;
+  project: ProjectItem | null;
   customImage: string | null;
+  excelFile: StoredExcelFile | null;
+  videoFile: StoredVideoFile | null;
   onUploadImage: (projectId: string, dataUrl: string) => void;
+  onUploadExcel: (projectId: string, file: File) => void;
+  onRemoveExcel: (projectId: string) => void;
+  onUploadVideo: (projectId: string, file: File) => void;
+  onRemoveVideo: (projectId: string) => void;
   onClose: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const [mediaTab, setMediaTab] = useState<"image" | "video" | "excel">("image");
+  const [activeSheetIdx, setActiveSheetIdx] = useState(0);
+  const [customVideoUrl, setCustomVideoUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    setMediaTab("image");
+    setActiveSheetIdx(0);
+  }, [project?.id]);
+
+  useEffect(() => {
+    setActiveSheetIdx(0);
+  }, [project?.id, excelFile?.name]);
+
+  useEffect(() => {
+    if (!videoFile) {
+      setCustomVideoUrl(null);
+      return;
+    }
+    const blob = new Blob([videoFile.data], {
+      type: videoFile.mimeType || "video/mp4",
+    });
+    const url = URL.createObjectURL(blob);
+    setCustomVideoUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [videoFile]);
+
+  useEffect(() => {
+    if (!project) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [project, onClose]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!project) return;
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         onUploadImage(project.id, reader.result);
+        setMediaTab("image");
       }
     };
     reader.readAsDataURL(file);
   };
 
+  const handleExcelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!project) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+    onUploadExcel(project.id, file);
+    setMediaTab("excel");
+    e.target.value = "";
+  };
+
+  const handleVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!project) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+    onUploadVideo(project.id, file);
+    setMediaTab("video");
+    e.target.value = "";
+  };
+
+  const sheets = excelFile?.sheets ?? [];
+  const activeSheet = sheets[activeSheetIdx] ?? sheets[0] ?? null;
+
+  const previewImage = project ? customImage ?? project.image ?? null : null;
+  const activeVideoUrl = customVideoUrl ?? project?.video ?? null;
+
   return (
-    <motion.div
-      key={project.id}
-      initial={{ opacity: 0, height: 0, y: -12 }}
-      animate={{ opacity: 1, height: "auto", y: 0 }}
-      exit={{ opacity: 0, height: 0, y: -12 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="mb-10 overflow-hidden"
-    >
-      <div className="rounded-3xl border border-neutral-900/20 bg-card p-4 shadow-soft ring-1 ring-neutral-900/10 sm:p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs font-medium text-primary">
-              {project.kind} · {project.client} · {project.period}
-            </p>
-            <h3 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">
-              {project.title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dashboard showcase"
-            className="grid size-10 shrink-0 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    <AnimatePresence>
+      {project && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/80 p-3 backdrop-blur-sm sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="project-modal-title"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-6"
           >
-            <X className="size-5" />
-          </button>
-        </div>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="font-mono text-xs font-medium text-primary">
+                  {project.kind} · {project.client} · {project.period}
+                </p>
+                <h3
+                  id="project-modal-title"
+                  className="mt-0.5 font-display text-xl font-bold text-navy sm:text-2xl"
+                >
+                  {project.title}
+                </h3>
+              </div>
 
-        {/* Certification-style Framed Full Dashboard Image */}
-        <div className="relative overflow-hidden rounded-2xl border-2 border-neutral-950 bg-white p-3 shadow-[0_8px_24px_-10px_rgba(0,0,0,0.28)] sm:p-4">
-          <div className="aspect-[16/9] max-h-[460px] w-full overflow-hidden rounded-xl bg-slate-50">
-            {customImage ? (
-              <img
-                src={customImage}
-                alt={`${project.title} full dashboard`}
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <DashboardPreviewArtwork kind={project.kind} />
-            )}
-          </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="inline-flex flex-wrap items-center rounded-xl bg-muted p-1">
+                  <button
+                    type="button"
+                    onClick={() => setMediaTab("image")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      mediaTab === "image"
+                        ? "bg-navy text-navy-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-navy"
+                    }`}
+                  >
+                    <ImageIcon className="size-3.5" />
+                    <span>{project.imageLabel ?? "Dashboard Image"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaTab("video")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      mediaTab === "video"
+                        ? "bg-navy text-navy-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-navy"
+                    }`}
+                  >
+                    <Play className="size-3.5" />
+                    <span>
+                      {videoFile
+                        ? "Dashboard Video"
+                        : project.videoLabel ?? (project.video ? "Dashboard Video" : "Add Video")}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaTab("excel")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      mediaTab === "excel"
+                        ? "bg-emerald-700 text-white shadow-xs"
+                        : "text-emerald-800 hover:bg-emerald-100/80"
+                    }`}
+                  >
+                    <FileSpreadsheet className="size-3.5" />
+                    <span>{excelFile ? "Excel Data (Attached)" : "Excel Data (.xlsx)"}</span>
+                  </button>
+                </div>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-            aria-label={`Upload dashboard screenshot for ${project.title}`}
-          />
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="absolute right-5 bottom-5 inline-flex items-center gap-1.5 rounded-xl bg-neutral-950/90 px-3 py-2 text-xs font-medium text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-primary"
-          >
-            <Upload className="size-3.5" />
-            <span>{customImage ? "Change Dashboard Image" : "Upload Dashboard Image"}</span>
-          </button>
-        </div>
-
-        {/* Bottom Info + Download Actions */}
-        <div className="mt-5 flex flex-col gap-5 border-t border-border/80 pt-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-sm leading-relaxed text-muted-foreground">{project.desc}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-mono font-medium text-primary">▲ {project.metric}</span>
-              <span aria-hidden="true">·</span>
-              <span>{project.tags.join(" · ")}</span>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close dashboard window"
+                  className="grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => downloadProjectExcelCsv(project)}
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-navy shadow-xs transition-colors hover:border-primary hover:text-primary whitespace-nowrap shrink-0"
-            >
-              <FileSpreadsheet className="size-4 text-emerald-600" />
-              <span>Download Excel Sheet</span>
-              <Download className="size-3.5 text-muted-foreground" />
-            </button>
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,.xls,.xlsm,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+              onChange={handleExcelChange}
+              className="hidden"
+              aria-label={`Upload Excel workbook for ${project.title}`}
+            />
 
-            <button
-              type="button"
-              onClick={() => downloadProjectPackage(project)}
-              className="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-navy-foreground shadow-xs transition-colors hover:bg-primary whitespace-nowrap shrink-0"
-            >
-              <FolderDown className="size-4" />
-              <span>Download Project</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </motion.div>
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/*"
+              onChange={handleVideoChange}
+              className="hidden"
+              aria-label={`Upload demo video for ${project.title}`}
+            />
+
+            {/* Framed Large Window Content */}
+            <div className="rounded-2xl bg-slate-100 p-2.5 sm:p-4">
+              <div className="relative overflow-hidden rounded-xl border-2 border-neutral-950 bg-white p-2 shadow-sm sm:p-3">
+                {mediaTab === "video" ? (
+                  activeVideoUrl ? (
+                    <div className="space-y-2.5">
+                      <video
+                        key={activeVideoUrl}
+                        src={activeVideoUrl}
+                        poster={previewImage ?? undefined}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="aspect-[16/9] max-h-[60vh] w-full rounded-lg bg-slate-950 object-contain"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                        <span className="font-mono font-medium text-navy">
+                          {videoFile
+                            ? `${videoFile.name} (${formatFileSize(videoFile.size)})`
+                            : `${project.videoLabel ?? project.title} · MP4 Video Walkthrough`}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => videoInputRef.current?.click()}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1 font-medium text-navy transition-colors hover:border-primary hover:text-primary"
+                          >
+                            <Upload className="size-3" />
+                            <span>{videoFile ? "Change Video" : "Replace Video"}</span>
+                          </button>
+                          {videoFile && (
+                            <button
+                              type="button"
+                              onClick={() => onRemoveVideo(project.id)}
+                              aria-label="Remove uploaded video"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2 py-1 font-medium text-muted-foreground transition-colors hover:border-red-300 hover:text-red-600"
+                            >
+                              <Trash2 className="size-3" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                          <a
+                            href={activeVideoUrl}
+                            download={videoFile?.name ?? `${project.videoLabel ?? project.title}.mp4`}
+                            className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
+                          >
+                            <Download className="size-3.5" />
+                            <span>Download Video</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/35 bg-sky/20 p-6 text-center">
+                      <div className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                        <Video className="size-6" />
+                      </div>
+                      <h4 className="mt-3 font-display text-lg font-bold text-navy">
+                        Add Dashboard Demo Video (.mp4 / .webm / .mov)
+                      </h4>
+                      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+                        Upload your dashboard walkthrough video from your device to play it directly
+                        inside this showcase window.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => videoInputRef.current?.click()}
+                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-navy-foreground shadow-xs transition-colors hover:bg-primary"
+                      >
+                        <Upload className="size-4" />
+                        <span>Upload Video</span>
+                      </button>
+                    </div>
+                  )
+                ) : mediaTab === "excel" ? (
+                  <div className="min-h-[300px] p-2 sm:p-3">
+                    {excelFile ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+                          <div className="flex min-w-0 items-center gap-2 text-emerald-950">
+                            <FileSpreadsheet className="size-4 shrink-0 text-emerald-600" />
+                            <span className="truncate font-semibold">{excelFile.name}</span>
+                            <span className="shrink-0 font-mono text-[11px] text-emerald-700">
+                              ({formatFileSize(excelFile.size)})
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => downloadStoredExcelFile(excelFile)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 font-semibold text-white transition-colors hover:bg-emerald-800"
+                            >
+                              <Download className="size-3" />
+                              <span>Download .xlsx</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => excelInputRef.current?.click()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 font-medium text-emerald-900 transition-colors hover:bg-emerald-100"
+                            >
+                              <Upload className="size-3" />
+                              <span>Change</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveExcel(project.id)}
+                              aria-label="Remove attached Excel file"
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2 py-1.5 font-medium text-muted-foreground transition-colors hover:border-red-300 hover:text-red-600"
+                            >
+                              <Trash2 className="size-3" />
+                              <span>Remove</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {sheets.length > 0 && activeSheet ? (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {sheets.map((sheet, idx) => (
+                                  <button
+                                    key={sheet.name}
+                                    type="button"
+                                    onClick={() => setActiveSheetIdx(idx)}
+                                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                                      idx === activeSheetIdx
+                                        ? "bg-navy text-navy-foreground"
+                                        : "border border-border bg-slate-50 text-navy hover:bg-muted"
+                                    }`}
+                                  >
+                                    {sheet.name}
+                                  </button>
+                                ))}
+                              </div>
+                              <span className="font-mono text-[11px] text-muted-foreground">
+                                Showing {activeSheet.rows.length} of {activeSheet.totalRows} rows
+                              </span>
+                            </div>
+
+                            <div className="max-h-[45vh] overflow-auto rounded-xl border border-border bg-white">
+                              {activeSheet.headers.length > 0 ? (
+                                <table className="w-full border-collapse text-left text-xs">
+                                  <thead className="sticky top-0 z-10 bg-navy text-navy-foreground">
+                                    <tr>
+                                      <th className="border-b border-navy/20 px-3 py-2 font-mono text-[11px] font-semibold opacity-75">
+                                        #
+                                      </th>
+                                      {activeSheet.headers.map((head, colIdx) => (
+                                        <th
+                                          key={`${head}-${colIdx}`}
+                                          className="whitespace-nowrap border-b border-navy/20 px-3 py-2 font-display font-semibold"
+                                        >
+                                          {head}
+                                        </th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-border/70">
+                                    {activeSheet.rows.map((row, rowIdx) => (
+                                      <tr
+                                        key={rowIdx}
+                                        className={rowIdx % 2 === 0 ? "bg-white" : "bg-slate-50/70"}
+                                      >
+                                        <td className="px-3 py-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                          {rowIdx + 1}
+                                        </td>
+                                        {row.map((cell, cellIdx) => (
+                                          <td
+                                            key={cellIdx}
+                                            className="max-w-[220px] truncate whitespace-nowrap px-3 py-1.5 tabular-nums text-navy"
+                                            title={cell}
+                                          >
+                                            {cell}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              ) : (
+                                <div className="p-6 text-center text-xs text-muted-foreground">
+                                  <p className="font-medium text-navy">
+                                    {/dashboard|chart|pivot/i.test(activeSheet.name)
+                                      ? "This sheet contains Excel visual charts or Pivot layout objects that cannot render as a plain browser table."
+                                      : "This worksheet has no tabular rows to preview."}
+                                  </p>
+                                  <p className="mt-1">
+                                    Use <span className="font-semibold text-emerald-700">Download .xlsx</span> above to view all charts and Pivot Tables in Excel.
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-border bg-slate-50 p-6 text-center text-xs text-muted-foreground">
+                            Workbook attached ({excelFile.name}). Click{" "}
+                            <span className="font-semibold text-navy">Download .xlsx</span> above to
+                            open the original file.
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 p-6 text-center">
+                        <div className="grid size-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+                          <FileSpreadsheet className="size-6" />
+                        </div>
+                        <h4 className="mt-3 font-display text-lg font-bold text-navy">
+                          Attach Source Excel Workbook (.xlsx / .xls / .csv)
+                        </h4>
+                        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+                          Select your original Excel file from your computer to preview all sheets
+                          and data rows right here and enable direct workbook downloads.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => excelInputRef.current?.click()}
+                          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800"
+                        >
+                          <Upload className="size-4" />
+                          <span>Select Excel File (.xlsx)</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="relative">
+                    {previewImage ? (
+                      <img
+                        src={previewImage}
+                        alt={project.imageLabel ?? `${project.title} full dashboard`}
+                        className="max-h-[62vh] w-full rounded-lg object-contain"
+                      />
+                    ) : (
+                      <div className="aspect-[16/9] max-h-[62vh] w-full overflow-hidden rounded-lg">
+                        <DashboardPreviewArtwork kind={project.kind} />
+                      </div>
+                    )}
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="hidden"
+                      aria-label={`Upload dashboard screenshot for ${project.title}`}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-xl bg-neutral-950/90 px-3 py-2 text-xs font-medium text-white shadow-sm backdrop-blur-sm transition-colors hover:bg-primary"
+                    >
+                      <Upload className="size-3.5" />
+                      <span>
+                        {customImage
+                          ? "Change Dashboard Image"
+                          : previewImage
+                            ? "Replace Image"
+                            : "Upload Dashboard Image"}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+              {mediaTab === "image" && previewImage && project.imageLabel && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                  <span className="font-mono font-medium text-navy">{project.imageLabel}</span>
+                  <a
+                    href={previewImage}
+                    download={`${project.imageLabel}.png`}
+                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  >
+                    <Download className="size-3.5" />
+                    <span>Download {project.imageLabel}</span>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Info + Download Actions */}
+            <div className="mt-5 flex flex-col gap-5 border-t border-border/80 pt-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl space-y-2">
+                <p className="text-sm leading-relaxed text-muted-foreground">{project.desc}</p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span className="font-mono font-medium text-primary">▲ {project.metric}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{project.tags.join(" · ")}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    excelFile
+                      ? downloadStoredExcelFile(excelFile)
+                      : downloadProjectExcelCsv(project)
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-navy shadow-xs transition-colors hover:border-primary hover:text-primary whitespace-nowrap shrink-0"
+                >
+                  <FileSpreadsheet className="size-4 text-emerald-600" />
+                  <span>{excelFile ? "Download Excel (.xlsx)" : "Download Excel Sheet"}</span>
+                  <Download className="size-3.5 text-muted-foreground" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => downloadProjectPackage(project)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-navy-foreground shadow-xs transition-colors hover:bg-primary whitespace-nowrap shrink-0"
+                >
+                  <FolderDown className="size-4" />
+                  <span>Download Project</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
-function ProjectsSection() {
+function ProjectsSection({
+  selectedProjectId,
+  projectImages,
+  projectVideoIds,
+  onSelectProject,
+}: {
+  selectedProjectId: string | null;
+  projectImages: Record<string, string>;
+  projectVideoIds: Record<string, boolean>;
+  onSelectProject: (project: ProjectItem) => void;
+}) {
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
-  const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
-  const [projectImages, setProjectImages] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    for (const p of projects) {
-      try {
-        const saved = window.localStorage.getItem(getProjectImageStorageKey(p.id));
-        if (saved) initial[p.id] = saved;
-      } catch {
-        // Ignore storage errors cleanly
-      }
-    }
-    return initial;
-  });
-  const showcaseAnchorRef = useRef<HTMLDivElement>(null);
   const list = projects.filter((p) => filter === "All" || p.kind === filter);
-
-  const handleSelectProject = (project: ProjectItem) => {
-    setSelectedProject((prev) => {
-      const next = prev?.id === project.id ? null : project;
-      if (next) {
-        window.setTimeout(() => {
-          showcaseAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }, 60);
-      }
-      return next;
-    });
-  };
-
-  const handleUploadImage = (projectId: string, dataUrl: string) => {
-    setProjectImages((prev) => ({ ...prev, [projectId]: dataUrl }));
-    try {
-      window.localStorage.setItem(getProjectImageStorageKey(projectId), dataUrl);
-    } catch {
-      // Ignore storage quota errors cleanly
-    }
-  };
 
   return (
     <section id="projects" className="mx-auto max-w-7xl px-6 py-24">
@@ -566,28 +1016,16 @@ function ProjectsSection() {
         ))}
       </div>
 
-      <div ref={showcaseAnchorRef} className="scroll-mt-24">
-        <AnimatePresence mode="wait">
-          {selectedProject && (
-            <ProjectShowcasePanel
-              project={selectedProject}
-              customImage={projectImages[selectedProject.id] ?? null}
-              onUploadImage={handleUploadImage}
-              onClose={() => setSelectedProject(null)}
-            />
-          )}
-        </AnimatePresence>
-      </div>
-
       <motion.div layout className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {list.map((p, idx) => (
           <FlipProjectCard
             key={p.id}
             project={p}
             index={idx}
-            isSelected={selectedProject?.id === p.id}
+            isSelected={selectedProjectId === p.id}
             customImage={projectImages[p.id] ?? null}
-            onSelect={handleSelectProject}
+            hasCustomVideo={Boolean(projectVideoIds[p.id])}
+            onSelect={onSelectProject}
           />
         ))}
       </motion.div>
@@ -940,7 +1378,7 @@ function MarksheetLightbox({
     reader.readAsDataURL(file);
   };
 
-  const uploadedImg = edu ? marksheets[edu.degree] : undefined;
+  const uploadedImg = edu ? marksheets[edu.degree] || edu.marksheetImage : undefined;
 
   return (
     <AnimatePresence>
@@ -961,7 +1399,7 @@ function MarksheetLightbox({
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl overflow-hidden rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-6"
+            className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-6"
           >
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
@@ -1007,19 +1445,68 @@ function MarksheetLightbox({
             </div>
 
             <div className="rounded-2xl bg-slate-100 p-3 sm:p-4">
-              <div className="overflow-hidden rounded-xl border-2 border-neutral-950 bg-white p-3 shadow-sm sm:p-5">
-                {uploadedImg ? (
-                  <img
-                    src={uploadedImg}
-                    alt={`${edu.degree} marksheet`}
-                    className="max-h-[68vh] w-full rounded-lg object-contain"
-                  />
-                ) : (
+              {uploadedImg ? (
+                <div className="space-y-3">
+                  <div className="w-full overflow-hidden rounded-xl border-2 border-neutral-950 bg-white p-1.5 shadow-sm sm:p-2">
+                    <img
+                      src={uploadedImg}
+                      alt={`${edu.degree} marksheet`}
+                      className="block h-auto w-full rounded-lg"
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-neutral-900/15 bg-white p-3.5 shadow-sm sm:p-4">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Candidate
+                        </p>
+                        <p className="mt-0.5 truncate font-display text-sm font-bold text-navy">
+                          {profile.name}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Qualification
+                        </p>
+                        <p className="mt-0.5 truncate font-display text-sm font-bold text-navy">
+                          {edu.degree}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Completed Year
+                        </p>
+                        <p className="mt-0.5 truncate font-mono text-sm font-semibold text-primary">
+                          {edu.year}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          Result &amp; Institution
+                        </p>
+                        <p className="mt-0.5 truncate text-sm font-semibold text-navy">
+                          {edu.score} · {edu.school}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-2.5 text-xs text-muted-foreground">
+                      <span className="font-medium text-navy/80">{edu.focus}</span>
+                      <span className="inline-flex items-center gap-1 font-mono font-medium text-emerald-700">
+                        <Check className="size-3.5" />
+                        <span>Verified Academic Record</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border-2 border-neutral-950 bg-white p-2.5 shadow-sm sm:p-3.5">
                   <div className="flex flex-col justify-between rounded-lg border border-border bg-gradient-to-b from-slate-50 to-white p-6 sm:p-8">
                     <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
                       <div>
                         <p className="font-mono text-xs font-semibold tracking-wider text-primary uppercase">
-                          Statement of Marks & Qualification
+                          Statement of Marks &amp; Qualification
                         </p>
                         <h4 className="mt-1 font-display text-2xl font-bold text-navy">
                           {edu.school}
@@ -1060,8 +1547,8 @@ function MarksheetLightbox({
                       <span className="font-mono text-emerald-700">Verified Academic Record</span>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </motion.div>
         </motion.div>
@@ -1182,6 +1669,21 @@ export default function App() {
   const photoY = useTransform(heroP, [0, 1], [0, -50]);
 
   const words = profile.name.split(" ");
+  const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+  const [projectImages, setProjectImages] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const p of projects) {
+      try {
+        const saved = window.localStorage.getItem(getProjectImageStorageKey(p.id));
+        if (saved) initial[p.id] = saved;
+      } catch {
+        // Ignore storage errors cleanly
+      }
+    }
+    return initial;
+  });
+  const [projectExcelFiles, setProjectExcelFiles] = useState<Record<string, StoredExcelFile>>({});
+  const [projectVideoFiles, setProjectVideoFiles] = useState<Record<string, StoredVideoFile>>({});
   const [selectedCert, setSelectedCert] = useState<CertificationItem | null>(null);
   const [flippedCertId, setFlippedCertId] = useState<string | null>(null);
   const [selectedEdu, setSelectedEdu] = useState<EducationItem | null>(null);
@@ -1189,6 +1691,74 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const activeHeroSkill = heroRotatingSkills[heroSkillIndex];
+
+  useEffect(() => {
+    loadAllProjectExcelFiles().then(setProjectExcelFiles);
+    loadAllProjectVideoFiles().then(setProjectVideoFiles);
+  }, []);
+
+  const handleUploadProjectImage = (projectId: string, dataUrl: string) => {
+    setProjectImages((prev) => ({ ...prev, [projectId]: dataUrl }));
+    try {
+      window.localStorage.setItem(getProjectImageStorageKey(projectId), dataUrl);
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  };
+
+  const handleUploadProjectExcel = async (projectId: string, file: File) => {
+    try {
+      const data = await file.arrayBuffer();
+      const sheets = parseExcelArrayBuffer(data);
+      const record: StoredExcelFile = {
+        projectId,
+        name: file.name,
+        size: file.size,
+        mimeType: file.type,
+        data,
+        sheets,
+      };
+      await saveProjectExcelFile(record);
+      setProjectExcelFiles((prev) => ({ ...prev, [projectId]: record }));
+    } catch {
+      // Ignore storage errors cleanly
+    }
+  };
+
+  const handleRemoveProjectExcel = async (projectId: string) => {
+    await removeProjectExcelFile(projectId);
+    setProjectExcelFiles((prev) => {
+      const next = { ...prev };
+      delete next[projectId];
+      return next;
+    });
+  };
+
+  const handleUploadProjectVideo = async (projectId: string, file: File) => {
+    try {
+      const data = await file.arrayBuffer();
+      const record: StoredVideoFile = {
+        projectId,
+        name: file.name,
+        size: file.size,
+        mimeType: file.type,
+        data,
+      };
+      await saveProjectVideoFile(record);
+      setProjectVideoFiles((prev) => ({ ...prev, [projectId]: record }));
+    } catch {
+      // Ignore storage errors cleanly
+    }
+  };
+
+  const handleRemoveProjectVideo = async (projectId: string) => {
+    await removeProjectVideoFile(projectId);
+    setProjectVideoFiles((prev) => {
+      const next = { ...prev };
+      delete next[projectId];
+      return next;
+    });
+  };
 
   const copyEmail = async () => {
     try {
@@ -1389,6 +1959,21 @@ export default function App() {
                       className="h-full w-full object-cover"
                     />
                   </a>
+
+                  <a
+                    href={profile.cv ?? "#about"}
+                    target={profile.cv ? "_blank" : undefined}
+                    rel={profile.cv ? "noopener noreferrer" : undefined}
+                    aria-label="My CV"
+                    title="My CV (Resume PDF)"
+                    className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/60 bg-white p-0.5 shadow-soft transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <img
+                      src="/assets/aistudio/My_CV_Resume_Briefcase_Icon_7cb131b0.png"
+                      alt="My CV"
+                      className="h-full w-full object-contain"
+                    />
+                  </a>
                 </div>
               </motion.div>
             </motion.div>
@@ -1503,30 +2088,18 @@ export default function App() {
             ))}
           </div>
 
-          <div className="mt-12 grid gap-x-12 gap-y-6 md:grid-cols-2">
-            {skillBars.map((s, i) => (
-              <Reveal key={s.name} delay={i * 0.05}>
-                <div className="flex justify-between gap-4 text-sm font-medium">
-                  <span>{s.name}</span>
-                  <span className="font-mono tabular-nums text-primary shrink-0">{s.level}%</span>
-                </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                  <motion.div
-                    className="h-full rounded-full bg-gradient-brand"
-                    initial={{ scaleX: 0 }}
-                    whileInView={{ scaleX: 1 }}
-                    viewport={{ once: true, margin: "-50px" }}
-                    transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-                    style={{ width: `${s.level}%`, transformOrigin: "left" }}
-                  />
-                </div>
-              </Reveal>
-            ))}
-          </div>
+          <SkillOrbitShowcase items={skillBars} />
         </section>
 
         {/* 02 — Projects */}
-        <ProjectsSection />
+        <ProjectsSection
+          selectedProjectId={selectedProject?.id ?? null}
+          projectImages={projectImages}
+          projectVideoIds={Object.fromEntries(
+            Object.keys(projectVideoFiles).map((id) => [id, true])
+          )}
+          onSelectProject={setSelectedProject}
+        />
 
         {/* 03 — Experience */}
         <ExperienceSection />
@@ -1589,6 +2162,7 @@ export default function App() {
             interval={5000}
             height="h-[340px]"
             cardClass="w-[74vw] max-w-[360px]"
+            externalPaused={selectedEdu !== null}
             onActiveClick={(e) => setSelectedEdu(e)}
             render={(e, active) => (
               <div
@@ -1696,6 +2270,18 @@ export default function App() {
         </section>
       </main>
 
+      <ProjectLightbox
+        project={selectedProject}
+        customImage={selectedProject ? projectImages[selectedProject.id] ?? null : null}
+        excelFile={selectedProject ? projectExcelFiles[selectedProject.id] ?? null : null}
+        videoFile={selectedProject ? projectVideoFiles[selectedProject.id] ?? null : null}
+        onUploadImage={handleUploadProjectImage}
+        onUploadExcel={handleUploadProjectExcel}
+        onRemoveExcel={handleRemoveProjectExcel}
+        onUploadVideo={handleUploadProjectVideo}
+        onRemoveVideo={handleRemoveProjectVideo}
+        onClose={() => setSelectedProject(null)}
+      />
       <CertificateLightbox cert={selectedCert} onClose={() => setSelectedCert(null)} />
       <MarksheetLightbox edu={selectedEdu} onClose={() => setSelectedEdu(null)} />
     </div>
